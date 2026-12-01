@@ -3,23 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>A4 矢量条码 / 二维码生成器（字体可选·文字可隐藏）</title>
-    <!-- 条形码：bwip-js -->
+    <title>矢量条码 / 二维码生成器（列表修复·代码优化版）</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Lato:wght@400;700&family=Noto+Sans:wght@400;700&family=Noto+Sans+SC:wght@400;700&family=Noto+Serif:wght@400;700&family=Open+Sans:wght@400;700&family=Roboto:wght@400;700&family=Source+Code+Pro:wght@400;700&display=swap" rel="stylesheet">
+
     <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.5.2/dist/bwip-js-min.js"></script>
-    <!-- 二维码：qrcode -->
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-    <!-- PDF 导出：jsPDF + svg2pdf.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/svg2pdf.js/2.2.0/svg2pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.2.0/dist/svg2pdf.min.js"></script>
+
     <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
             background: #f0f2f5;
             color: #1a1a2e;
             display: flex;
@@ -37,29 +36,33 @@
             flex-shrink: 0;
             overflow-y: auto;
             padding: 20px;
-            gap: 16px;
+            gap: 14px;
+            z-index: 5;
         }
+
+        /* 关键修复：防止 sidebar 子项在空间不足时被压缩到不可见 */
+        .sidebar > * { flex-shrink: 0; }
 
         .sidebar h1 {
             font-size: 18px;
             font-weight: 700;
-            letter-spacing: -0.3px;
             display: flex;
             align-items: center;
             gap: 8px;
             padding-bottom: 12px;
             border-bottom: 1px solid #e2e8f0;
         }
+        .sidebar h1 span { font-size: 22px; }
 
-        .sidebar h1 span {
-            font-size: 22px;
+        .section-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
 
-        .field-group {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
+        .field-group { display: flex; flex-direction: column; gap: 6px; }
 
         .field-group label {
             font-size: 13px;
@@ -76,6 +79,7 @@
             outline: none;
             transition: border-color 0.15s, box-shadow 0.15s;
             background: #fff;
+            font-family: inherit;
         }
 
         .field-group input[type="text"]:focus,
@@ -91,14 +95,8 @@
             cursor: not-allowed;
         }
 
-        .row {
-            display: flex;
-            gap: 10px;
-        }
-
-        .row .field-group {
-            flex: 1;
-        }
+        .row { display: flex; gap: 10px; }
+        .row .field-group { flex: 1; }
 
         .btn {
             padding: 10px 16px;
@@ -112,70 +110,57 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
+            font-family: inherit;
         }
 
-        .btn-primary {
-            background: #3b82f6;
-            color: #fff;
+        .btn-primary { background: #3b82f6; color: #fff; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-primary:active { transform: scale(0.98); }
+
+        .btn-save { background: #16a34a !important; }
+        .btn-save:hover { background: #15803d !important; }
+
+        .btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+        .btn-outline:hover { background: #f8fafc; border-color: #94a3b8; }
+
+        .btn-ghost { background: transparent; color: #64748b; padding: 6px 10px; font-size: 12px; }
+        .btn-ghost:hover { background: #f1f5f9; color: #1e293b; }
+
+        .btn-small { padding: 7px 12px; font-size: 12px; }
+
+        .divider { height: 1px; background: #e2e8f0; }
+
+        .hint { font-size: 12px; color: #94a3b8; line-height: 1.6; }
+
+        /* ========== 已添加元素列表 ========== */
+        .item-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
         }
 
-        .btn-primary:hover {
-            background: #2563eb;
-        }
-
-        .btn-primary:active {
-            transform: scale(0.98);
-        }
-
-        .btn-save {
-            background: #16a34a !important;
-        }
-
-        .btn-save:hover {
-            background: #15803d !important;
-        }
-
-        .btn-outline {
-            background: #fff;
-            color: #334155;
-            border: 1px solid #cbd5e1;
-        }
-
-        .btn-outline:hover {
-            background: #f8fafc;
-            border-color: #94a3b8;
-        }
-
-        .btn-ghost {
-            background: transparent;
-            color: #64748b;
-            padding: 6px 10px;
-            font-size: 12px;
-        }
-
-        .btn-ghost:hover {
-            background: #f1f5f9;
-            color: #1e293b;
-        }
-
-        .divider {
-            height: 1px;
-            background: #e2e8f0;
-        }
-
-        .hint {
-            font-size: 12px;
-            color: #94a3b8;
-            line-height: 1.6;
+        .item-section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
         }
 
         .item-list {
             display: flex;
             flex-direction: column;
             gap: 8px;
-            max-height: 230px;
+            max-height: 240px;
+            min-height: 44px;         /* 关键修复：即使为空也保留可见区域 */
             overflow-y: auto;
             padding-right: 2px;
+            flex-shrink: 0;           /* 关键修复：防止被 flex 压缩 */
+            border-radius: 8px;
+        }
+
+        .item-list:empty::after {
+            content: "";
+            display: block;
         }
 
         .item-row {
@@ -190,15 +175,8 @@
             cursor: pointer;
             transition: border-color 0.15s, background 0.15s;
         }
-
-        .item-row:hover {
-            border-color: #cbd5e1;
-        }
-
-        .item-row.selected {
-            border-color: #3b82f6;
-            background: #eff6ff;
-        }
+        .item-row:hover { border-color: #cbd5e1; }
+        .item-row.selected { border-color: #3b82f6; background: #eff6ff; }
 
         .item-row .type-badge {
             font-size: 10px;
@@ -209,11 +187,7 @@
             color: #1d4ed8;
             flex-shrink: 0;
         }
-
-        .item-row .type-badge.qr {
-            background: #dcfce7;
-            color: #15803d;
-        }
+        .item-row .type-badge.qr { background: #dcfce7; color: #15803d; }
 
         .item-row .item-text {
             flex: 1;
@@ -233,11 +207,7 @@
             padding: 0 4px;
             flex-shrink: 0;
         }
-
-        .item-row .edit:hover {
-            color: #1d4ed8;
-            text-decoration: underline;
-        }
+        .item-row .edit:hover { color: #1d4ed8; text-decoration: underline; }
 
         .item-row .remove {
             background: none;
@@ -249,35 +219,32 @@
             padding: 0 2px;
             flex-shrink: 0;
         }
+        .item-row .remove:hover { color: #ef4444; }
 
-        .item-row .remove:hover {
-            color: #ef4444;
-        }
-
-        /* ========== 右侧预览区 ========== */
+        /* ========== 预览区 ========== */
         .preview-area {
             flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 30px;
-            background: #e2e8f0;
             overflow: auto;
+            padding: 40px 24px 24px;
+            display: flex;
+            background: #e2e8f0;
             position: relative;
+        }
+
+        .preview-stage {
+            margin: auto;
+            position: relative;
+            flex-shrink: 0;
         }
 
         .a4-wrapper {
-            position: relative;
+            position: absolute;
+            top: 0;
+            left: 0;
             background: #fff;
             box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
-            width: 210mm;
-            height: 297mm;
-            max-width: 100%;
-            max-height: 100%;
-            aspect-ratio: 210 / 297;
-            transform-origin: center center;
-            flex-shrink: 0;
+            transform-origin: top left;
+            overflow: hidden;
         }
 
         #a4-canvas {
@@ -295,7 +262,6 @@
             user-select: none;
         }
 
-        /* 选中框 */
         #selection-box {
             position: absolute;
             border: 1.5px dashed #3b82f6;
@@ -304,7 +270,6 @@
             display: none;
             z-index: 10;
             box-sizing: border-box;
-            border-radius: 1px;
         }
 
         .empty-state {
@@ -318,59 +283,193 @@
             gap: 12px;
             pointer-events: none;
         }
+        .empty-state .icon { font-size: 48px; opacity: 0.4; }
+        .empty-state p { font-size: 14px; }
 
-        .empty-state .icon {
-            font-size: 48px;
-            opacity: 0.4;
+        /* ========== 缩放工具栏 ========== */
+        .zoom-toolbar {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.06);
+            padding: 4px 6px;
+            user-select: none;
         }
 
-        .empty-state p {
-            font-size: 14px;
-        }
-
-        /* 滚动条美化 */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 3px;
-        }
-
-        ::-webkit-scrollbar-track {
+        .zoom-toolbar button {
+            height: 32px;
+            min-width: 32px;
+            padding: 0 8px;
+            border: none;
             background: transparent;
+            cursor: pointer;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: inherit;
+            transition: background 0.15s;
+        }
+        .zoom-toolbar button:hover { background: #f1f5f9; }
+        .zoom-toolbar button:active { background: #e2e8f0; }
+
+        .zoom-toolbar .zoom-btn-text {
+            font-size: 12px;
+            color: #64748b;
+            padding: 0 10px;
         }
 
-        @media (max-width: 768px) {
-            body {
-                flex-direction: column;
-                height: auto;
-                overflow: auto;
-            }
+        .zoom-toolbar .zoom-divider {
+            width: 1px;
+            height: 18px;
+            background: #e2e8f0;
+            margin: 0 2px;
+        }
 
-            .sidebar {
-                width: 100%;
-                border-right: none;
-                border-bottom: 1px solid #e2e8f0;
-                overflow-y: visible;
-            }
+        #zoom-level {
+            font-size: 12px;
+            font-weight: 700;
+            color: #334155;
+            min-width: 48px;
+            text-align: center;
+            cursor: pointer;
+            padding: 0 4px;
+            border-radius: 4px;
+            line-height: 32px;
+        }
+        #zoom-level:hover { background: #f1f5f9; }
 
-            .preview-area {
-                padding: 16px;
-                min-height: 60vh;
-            }
+        /* Loading overlay */
+        #loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            z-index: 99999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+        #loading-overlay.show { display: flex; }
+
+        .loading-box {
+            background: #fff;
+            padding: 24px 32px;
+            border-radius: 14px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            min-width: 220px;
+        }
+        .loading-spinner {
+            width: 28px;
+            height: 28px;
+            border: 3px solid #e2e8f0;
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loading-text { font-size: 14px; font-weight: 600; color: #334155; }
+
+        /* 简易 Toast */
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 28px;
+            transform: translateX(-50%) translateY(20px);
+            background: rgba(15, 23, 42, 0.92);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            z-index: 100000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s, transform 0.2s;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .toast.success { background: rgba(22, 163, 74, 0.95); }
+        .toast.error { background: rgba(220, 38, 38, 0.95); }
+
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 5px; border: 2px solid #e2e8f0; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+
+        @media (max-width: 900px) {
+            body { flex-direction: column; height: auto; overflow: auto; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #e2e8f0; overflow-y: visible; }
+            .preview-area { padding: 16px; min-height: 60vh; }
+            .zoom-toolbar { top: 8px; right: 8px; }
         }
     </style>
 </head>
 <body>
 
-    <!-- ==================== 左侧控制面板 ==================== -->
-    <aside class="sidebar">
-        <h1><span>🏷️</span> A4 矢量条码生成器</h1>
+    <!-- Loading overlay -->
+    <div id="loading-overlay">
+        <div class="loading-box">
+            <div class="loading-spinner"></div>
+            <span id="loading-text">正在导出…</span>
+        </div>
+    </div>
 
-        <!-- 类型选择 -->
+    <!-- Toast -->
+    <div id="toast" class="toast"></div>
+
+    <!-- 缩放工具栏 -->
+    <div class="zoom-toolbar" id="zoom-toolbar">
+        <button id="zoom-out" title="缩小 (Ctrl + -)">−</button>
+        <span id="zoom-level" title="双击重置为 100%">100%</span>
+        <button id="zoom-in" title="放大 (Ctrl + +)">+</button>
+        <div class="zoom-divider"></div>
+        <button id="zoom-fit" class="zoom-btn-text" title="适应窗口大小">适应</button>
+        <button id="zoom-100" class="zoom-btn-text" title="缩放到 100%">100%</button>
+    </div>
+
+    <aside class="sidebar">
+        <h1><span>🏷️</span> 矢量条码 / 二维码生成器</h1>
+
+        <div class="section-title">画布尺寸</div>
+        <div class="field-group">
+            <label>预设尺寸</label>
+            <select id="canvas-preset">
+                <option value="210,297" selected>A4（210 × 297 mm）</option>
+                <option value="297,420">A3（297 × 420 mm）</option>
+                <option value="148,210">A5（148 × 210 mm）</option>
+                <option value="215.9,279.4">Letter（215.9 × 279.4 mm）</option>
+                <option value="100,150">100 × 150 mm</option>
+                <option value="80,60">80 × 60 mm（标签）</option>
+                <option value="custom">自定义…</option>
+            </select>
+        </div>
+        <div class="row">
+            <div class="field-group">
+                <label>宽 (mm)</label>
+                <input type="text" id="canvas-width" value="210">
+            </div>
+            <div class="field-group">
+                <label>高 (mm)</label>
+                <input type="text" id="canvas-height" value="297">
+            </div>
+        </div>
+        <button class="btn btn-outline btn-small" id="btn-apply-canvas">应用画布尺寸</button>
+
+        <div class="divider"></div>
+
+        <div class="section-title">码内容</div>
         <div class="field-group">
             <label>码类型</label>
             <select id="code-type">
@@ -381,13 +480,11 @@
             </select>
         </div>
 
-        <!-- 内容输入 -->
         <div class="field-group">
             <label>内容</label>
             <input type="text" id="code-content" placeholder="输入要编码的文本..." value="HELLO-2026">
         </div>
 
-        <!-- 尺寸 -->
         <div class="row">
             <div class="field-group">
                 <label>宽度 (mm)</label>
@@ -399,21 +496,21 @@
             </div>
         </div>
 
-        <!-- 文字字体与显示 -->
         <div class="row">
             <div class="field-group">
-                <label>文字字体</label>
+                <label>文字字体（可商用）</label>
                 <select id="code-font">
-                    <option value="Arial">Arial</option>
-                    <option value="Helvetica">Helvetica</option>
-                    <option value="Times New Roman">Times New Roman</option>
-                    <option value="Georgia">Georgia</option>
-                    <option value="Courier New">Courier New</option>
-                    <option value="Verdana">Verdana</option>
-                    <option value="Tahoma">Tahoma</option>
-                    <option value="sans-serif">Sans-serif（通用）</option>
-                    <option value="serif">Serif（通用）</option>
-                    <option value="monospace">Monospace（通用）</option>
+                    <option value="'Noto Sans', sans-serif" selected>Noto Sans（OFL）</option>
+                    <option value="'Noto Serif', serif">Noto Serif（OFL）</option>
+                    <option value="'Noto Sans SC', 'Noto Sans', sans-serif">Noto Sans SC（OFL·中文）</option>
+                    <option value="'Roboto', sans-serif">Roboto（Apache 2.0）</option>
+                    <option value="'Open Sans', sans-serif">Open Sans（Apache 2.0）</option>
+                    <option value="'Lato', sans-serif">Lato（OFL）</option>
+                    <option value="'Inter', sans-serif">Inter（OFL）</option>
+                    <option value="'Source Code Pro', monospace">Source Code Pro（OFL·等宽）</option>
+                    <option value="sans-serif">Sans-serif（系统通用）</option>
+                    <option value="serif">Serif（系统通用）</option>
+                    <option value="monospace">Monospace（系统通用）</option>
                 </select>
             </div>
             <div class="field-group">
@@ -424,54 +521,56 @@
                 </select>
             </div>
         </div>
-        <p class="hint" style="margin-top:-6px;">二维码本身无文字，选择二维码时此项自动禁用。</p>
+        <p class="hint" style="margin-top:-4px;">二维码无独立文字，选择二维码时此项自动禁用。</p>
 
-        <button class="btn btn-primary" id="btn-add">➕ 添加到 A4 画布</button>
+        <button class="btn btn-primary" id="btn-add">➕ 添加到画布</button>
         <button class="btn btn-outline" id="btn-cancel-edit" style="display:none;">✖ 取消编辑</button>
 
         <div class="divider"></div>
 
-        <!-- 已添加列表 -->
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:13px; font-weight:600; color:#475569;">已添加元素</span>
+        <!-- 已添加元素 -->
+        <div class="item-section-header">
+            <span class="item-section-title">已添加元素</span>
             <div style="display:flex; gap:2px;">
-                <button class="btn btn-ghost" id="btn-auto-layout" title="按顺序重新排列所有元素">自动排列</button>
+                <button class="btn btn-ghost" id="btn-auto-layout">自动排列</button>
                 <button class="btn btn-ghost" id="btn-clear">清空</button>
             </div>
         </div>
         <div class="item-list" id="item-list">
-            <p class="hint" id="list-empty-hint">暂无元素，点击上方按钮添加。</p>
+            <p class="hint" id="list-empty-hint" style="margin:0;">暂无元素，点击上方按钮添加。</p>
         </div>
 
         <div class="divider"></div>
 
-        <!-- 导出 -->
+        <div class="section-title">导出</div>
         <div class="field-group">
-            <label>矢量导出</label>
-            <button class="btn btn-outline" id="btn-export-svg">
-                ⬇️ 导出 SVG（整页矢量）
-            </button>
-            <button class="btn btn-outline" id="btn-export-pdf" style="margin-top:8px;">
-                ⬇️ 导出 PDF（A4 矢量）
-            </button>
+            <label>PDF 渲染模式</label>
+            <select id="pdf-mode">
+                <option value="raster" selected>高质量位图（300 DPI，推荐）</option>
+                <option value="vector">矢量优先（失败自动降级为位图）</option>
+            </select>
+        </div>
+        <div class="field-group">
+            <button class="btn btn-outline" id="btn-export-svg">⬇️ 导出 SVG（整页矢量）</button>
+            <button class="btn btn-outline" id="btn-export-pdf" style="margin-top:8px;">⬇️ 导出 PDF（当前画布）</button>
         </div>
 
         <p class="hint">
-            💡 提示：点击画布上的码可选中，按住拖动可移动位置；<br>
-            选中后按方向键微调（Shift + 方向键 = 10mm），按 Delete 删除。<br>
-            点击列表中的“编辑”可修改内容、尺寸、字体及文字显示状态。
+            💡 若发现 PDF 中没有码，请确保渲染模式为「高质量位图」再导出。矢量模式依赖 svg2pdf.js，个别 SVG 结构可能不兼容，程序会自动降级。<br><br>
+            画布支持手动缩放：右上角工具栏或 <b>Ctrl + 滚轮</b>。点击“适应”自动匹配窗口。
         </p>
     </aside>
 
-    <!-- ==================== 右侧 A4 预览 ==================== -->
-    <main class="preview-area">
-        <div class="a4-wrapper" id="a4-wrapper">
-            <div id="a4-canvas">
-                <div class="empty-state" id="empty-state">
-                    <div class="icon">📄</div>
-                    <p>A4 画布为空，请从左侧添加元素</p>
+    <main class="preview-area" id="preview-area">
+        <div class="preview-stage" id="preview-stage">
+            <div class="a4-wrapper" id="a4-wrapper">
+                <div id="a4-canvas">
+                    <div class="empty-state" id="empty-state">
+                        <div class="icon">📄</div>
+                        <p>画布为空，请从左侧添加元素</p>
+                    </div>
+                    <div id="selection-box"></div>
                 </div>
-                <div id="selection-box"></div>
             </div>
         </div>
     </main>
@@ -480,30 +579,40 @@
         // ============================================================
         // 全局状态
         // ============================================================
-        /** @type {Array<{id:string, type:string, content:string, svg:string, x:number, y:number, w:number, h:number, fontFamily:string, showText:boolean}>} */
+        /** @type {Array<{id:string,type:string,content:string,svg:string,x:number,y:number,w:number,h:number,fontFamily:string,showText:boolean}>} */
         let items = [];
-
-        /** 正在编辑的元素 id（null 表示新增模式） */
         let editingId = null;
-        /** 当前选中的元素 id */
         let selectedId = null;
-        /** 拖动状态 */
         let dragState = null;
 
-        // A4 尺寸（单位：mm），作为画布内部坐标系统
-        const A4_W = 210;
-        const A4_H = 297;
-        const MARGIN = 12;      // 页边距（mm）
-        const GAP_X = 6;        // 水平间距
-        const GAP_Y = 8;        // 垂直间距
+        let canvasW = 210;
+        let canvasH = 297;
+
+        const MARGIN = 12;
+        const GAP_X = 6;
+        const GAP_Y = 8;
+        const MM_TO_PX = 96 / 25.4;
+
+        let previewScale = 1;
+        let autoFit = true;
+        const MIN_SCALE = 0.1;
+        const MAX_SCALE = 5;
 
         const a4Canvas = document.getElementById('a4-canvas');
         const emptyState = document.getElementById('empty-state');
         const selectionBox = document.getElementById('selection-box');
         const itemListEl = document.getElementById('item-list');
-        const listEmptyHint = document.getElementById('list-empty-hint');
         const btnAdd = document.getElementById('btn-add');
         const btnCancelEdit = document.getElementById('btn-cancel-edit');
+        const wrapper = document.getElementById('a4-wrapper');
+        const stage = document.getElementById('preview-stage');
+        const previewArea = document.getElementById('preview-area');
+        const zoomLevelEl = document.getElementById('zoom-level');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+        const toastEl = document.getElementById('toast');
+
+        let toastTimer = null;
 
         // ============================================================
         // 工具函数
@@ -517,15 +626,78 @@
             return isNaN(n) || n <= 0 ? fallback : n;
         }
 
-        function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
-        }
-
         function findItem(id) {
             return items.find(it => it.id === id) || null;
         }
+
+        function showLoading(text) {
+            loadingText.textContent = text || '处理中…';
+            loadingOverlay.classList.add('show');
+        }
+
+        function hideLoading() {
+            loadingOverlay.classList.remove('show');
+        }
+
+        function showToast(msg, type) {
+            toastEl.textContent = msg;
+            toastEl.className = 'toast show' + (type ? ' ' + type : '');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.className = 'toast' + (type ? ' ' + type : '');
+            }, 2200);
+        }
+
+        // ============================================================
+        // 缩放
+        // ============================================================
+        function computeFitScale() {
+            const naturalW = canvasW * MM_TO_PX;
+            const naturalH = canvasH * MM_TO_PX;
+            const pad = 64;
+            const availW = Math.max(50, previewArea.clientWidth - pad);
+            const availH = Math.max(50, previewArea.clientHeight - pad);
+            return Math.min(availW / naturalW, availH / naturalH);
+        }
+
+        function applyScale(scale) {
+            const clampedScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+            previewScale = clampedScale;
+
+            const naturalW = canvasW * MM_TO_PX;
+            const naturalH = canvasH * MM_TO_PX;
+
+            wrapper.style.width = canvasW + 'mm';
+            wrapper.style.height = canvasH + 'mm';
+            wrapper.style.transform = `scale(${clampedScale})`;
+            stage.style.width = (naturalW * clampedScale) + 'px';
+            stage.style.height = (naturalH * clampedScale) + 'px';
+
+            zoomLevelEl.textContent = Math.round(clampedScale * 100) + '%';
+        }
+
+        function fitPreview() {
+            autoFit = true;
+            applyScale(computeFitScale());
+        }
+
+        function zoomIn() { autoFit = false; applyScale(previewScale + 0.1); }
+        function zoomOut() { autoFit = false; applyScale(previewScale - 0.1); }
+
+        document.getElementById('zoom-in').addEventListener('click', zoomIn);
+        document.getElementById('zoom-out').addEventListener('click', zoomOut);
+        document.getElementById('zoom-fit').addEventListener('click', fitPreview);
+        document.getElementById('zoom-100').addEventListener('click', () => { autoFit = false; applyScale(1); });
+        zoomLevelEl.addEventListener('dblclick', () => { autoFit = false; applyScale(1); });
+
+        previewArea.addEventListener('wheel', (e) => {
+            if (!(e.ctrlKey || e.metaKey)) return;
+            e.preventDefault();
+            autoFit = false;
+            applyScale(previewScale + (e.deltaY < 0 ? 0.1 : -0.1));
+        }, { passive: false });
+
+        window.addEventListener('resize', () => { if (autoFit) applyScale(computeFitScale()); });
 
         // ============================================================
         // 文字控件联动
@@ -537,11 +709,11 @@
         }
 
         // ============================================================
-        // 码生成核心（支持字体与文字显示控制）
+        // 码生成
         // ============================================================
         async function generateCodeSVG(type, content, widthMM, heightMM, fontFamily, showText) {
             if (type === 'qrcode') {
-                const svgString = await QRCode.toString(content, {
+                return await QRCode.toString(content, {
                     type: 'svg',
                     width: widthMM,
                     height: heightMM,
@@ -549,7 +721,6 @@
                     color: { dark: '#000000', light: '#ffffff' },
                     errorCorrectionLevel: 'M'
                 });
-                return svgString;
             }
 
             let bcid = 'code128';
@@ -563,15 +734,15 @@
                 includetext: showText,
                 textxalign: 'center',
                 textsize: 8,
-                textfont: fontFamily || 'Arial',
+                textfont: fontFamily || "'Noto Sans', sans-serif"
             });
 
             const parser = new DOMParser();
             const doc = parser.parseFromString(svgString, 'image/svg+xml');
             const svgEl = doc.querySelector('svg');
             const viewBox = (svgEl.getAttribute('viewBox') || '').split(/\s+/).map(Number);
-            let naturalW = viewBox[2] || widthMM;
-            let naturalH = viewBox[3] || heightMM;
+            const naturalW = viewBox[2] || widthMM;
+            const naturalH = viewBox[3] || heightMM;
 
             svgEl.setAttribute('viewBox', `0 0 ${naturalW} ${naturalH}`);
             svgEl.setAttribute('width', `${widthMM}mm`);
@@ -591,31 +762,28 @@
             let x = last.x + last.w + GAP_X;
             let y = last.y;
 
-            if (x + w > A4_W - MARGIN) {
+            if (x + w > canvasW - MARGIN) {
                 x = MARGIN;
                 y = last.y + last.h + GAP_Y;
             }
 
-            if (y + h > A4_H - MARGIN) {
+            if (y + h > canvasH - MARGIN) {
                 let maxBottom = 0;
                 for (const it of items) maxBottom = Math.max(maxBottom, it.y + it.h);
                 y = maxBottom + GAP_Y;
                 x = MARGIN;
-                if (y + h > A4_H - MARGIN) {
-                    y = MARGIN;
-                }
+                if (y + h > canvasH - MARGIN) y = MARGIN;
             }
             return { x, y };
         }
 
-        /** 自动排列所有元素（按添加顺序流式布局） */
         function autoLayout() {
             let cursorX = MARGIN;
             let cursorY = MARGIN;
             let rowHeight = 0;
 
             for (const item of items) {
-                if (cursorX + item.w > A4_W - MARGIN && cursorX > MARGIN) {
+                if (cursorX + item.w > canvasW - MARGIN && cursorX > MARGIN) {
                     cursorX = MARGIN;
                     cursorY += rowHeight + GAP_Y;
                     rowHeight = 0;
@@ -629,7 +797,7 @@
         }
 
         // ============================================================
-        // 渲染 A4 画布
+        // 渲染画布
         // ============================================================
         function renderCanvas() {
             a4Canvas.querySelectorAll('svg.barcode-item').forEach(el => el.remove());
@@ -642,9 +810,9 @@
             emptyState.style.display = 'none';
 
             for (const item of items) {
-                const wrapper = document.createElement('div');
-                wrapper.innerHTML = item.svg;
-                const svgEl = wrapper.querySelector('svg');
+                const tmp = document.createElement('div');
+                tmp.innerHTML = item.svg;
+                const svgEl = tmp.querySelector('svg');
                 if (!svgEl) continue;
 
                 svgEl.classList.add('barcode-item');
@@ -655,7 +823,6 @@
                 svgEl.style.height = item.h + 'mm';
                 svgEl.setAttribute('width', item.w + 'mm');
                 svgEl.setAttribute('height', item.h + 'mm');
-
                 svgEl.addEventListener('pointerdown', onPointerDown);
 
                 a4Canvas.appendChild(svgEl);
@@ -673,14 +840,11 @@
         }
 
         // ============================================================
-        // 选中与选中框
+        // 选中
         // ============================================================
         function updateSelectionBox() {
             const item = findItem(selectedId);
-            if (!item) {
-                selectionBox.style.display = 'none';
-                return;
-            }
+            if (!item) { selectionBox.style.display = 'none'; return; }
             selectionBox.style.display = 'block';
             selectionBox.style.left = item.x + 'mm';
             selectionBox.style.top = item.y + 'mm';
@@ -695,7 +859,7 @@
         }
 
         // ============================================================
-        // 拖动移动
+        // 拖动
         // ============================================================
         function onPointerDown(e) {
             const id = e.currentTarget.dataset.id;
@@ -712,13 +876,12 @@
                 startY: e.clientY,
                 origX: item.x,
                 origY: item.y,
-                ratioX: A4_W / rect.width,
-                ratioY: A4_H / rect.height,
+                ratioX: canvasW / rect.width,
+                ratioY: canvasH / rect.height,
                 el: e.currentTarget
             };
 
-            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
             window.addEventListener('pointermove', onPointerMove);
             window.addEventListener('pointerup', onPointerUp);
         }
@@ -729,8 +892,8 @@
             const dx = (e.clientX - dragState.startX) * dragState.ratioX;
             const dy = (e.clientY - dragState.startY) * dragState.ratioY;
 
-            const maxX = Math.max(0, A4_W - item.w);
-            const maxY = Math.max(0, A4_H - item.h);
+            const maxX = Math.max(0, canvasW - item.w);
+            const maxY = Math.max(0, canvasH - item.h);
 
             item.x = Math.min(maxX, Math.max(0, dragState.origX + dx));
             item.y = Math.min(maxY, Math.max(0, dragState.origY + dy));
@@ -747,16 +910,20 @@
         }
 
         // ============================================================
-        // 列表渲染
+        // 列表渲染（完全重建 + 事件委托）
         // ============================================================
         function renderItemList() {
-            itemListEl.querySelectorAll('.item-row').forEach(el => el.remove());
+            itemListEl.innerHTML = '';
 
             if (items.length === 0) {
-                listEmptyHint.style.display = 'block';
+                const hint = document.createElement('p');
+                hint.className = 'hint';
+                hint.id = 'list-empty-hint';
+                hint.style.margin = '0';
+                hint.textContent = '暂无元素，点击上方按钮添加。';
+                itemListEl.appendChild(hint);
                 return;
             }
-            listEmptyHint.style.display = 'none';
 
             for (const item of items) {
                 const row = document.createElement('div');
@@ -767,31 +934,48 @@
                 const badgeClass = item.type === 'qrcode' ? 'qr' : '';
                 const textMark = item.type === 'qrcode' ? '' : (item.showText ? ' · 文字' : ' · 无文字');
 
-                row.innerHTML = `
-                    <span class="type-badge ${badgeClass}">${typeLabel}</span>
-                    <span class="item-text" title="${escapeHtml(item.content)}">${escapeHtml(item.content)}${textMark}</span>
-                    <button class="edit" data-id="${item.id}" title="编辑">编辑</button>
-                    <button class="remove" data-id="${item.id}" title="移除">×</button>
-                `;
+                const badge = document.createElement('span');
+                badge.className = 'type-badge' + (badgeClass ? ' ' + badgeClass : '');
+                badge.textContent = typeLabel;
 
-                row.addEventListener('click', (e) => {
-                    if (e.target.closest('.edit') || e.target.closest('.remove')) return;
-                    selectItem(item.id);
-                });
+                const textEl = document.createElement('span');
+                textEl.className = 'item-text';
+                textEl.title = item.content;
+                textEl.textContent = item.content + textMark;
 
-                row.querySelector('.edit').addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    startEdit(item.id);
-                });
+                const editBtn = document.createElement('button');
+                editBtn.className = 'edit';
+                editBtn.dataset.id = item.id;
+                editBtn.title = '编辑';
+                editBtn.textContent = '编辑';
 
-                row.querySelector('.remove').addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    deleteItem(item.id);
-                });
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'remove';
+                removeBtn.dataset.id = item.id;
+                removeBtn.title = '移除';
+                removeBtn.textContent = '×';
 
+                row.append(badge, textEl, editBtn, removeBtn);
                 itemListEl.appendChild(row);
             }
         }
+
+        // 事件委托：只绑定一次
+        itemListEl.addEventListener('click', (e) => {
+            const row = e.target.closest('.item-row');
+            if (!row) return;
+            const id = row.dataset.id;
+
+            if (e.target.closest('.edit')) {
+                startEdit(id);
+                return;
+            }
+            if (e.target.closest('.remove')) {
+                deleteItem(id);
+                return;
+            }
+            selectItem(id);
+        });
 
         // ============================================================
         // 编辑模式
@@ -802,7 +986,7 @@
                 btnAdd.classList.add('btn-save');
                 btnCancelEdit.style.display = 'inline-flex';
             } else {
-                btnAdd.textContent = '➕ 添加到 A4 画布';
+                btnAdd.textContent = '➕ 添加到画布';
                 btnAdd.classList.remove('btn-save');
                 btnCancelEdit.style.display = 'none';
             }
@@ -819,7 +1003,11 @@
             document.getElementById('code-content').value = item.content;
             document.getElementById('code-width').value = item.w;
             document.getElementById('code-height').value = item.h;
-            document.getElementById('code-font').value = item.fontFamily || 'Arial';
+
+            const fontSelect = document.getElementById('code-font');
+            const allowed = Array.from(fontSelect.options).map(o => o.value);
+            fontSelect.value = allowed.includes(item.fontFamily) ? item.fontFamily : allowed[0];
+
             document.getElementById('code-showtext').value = item.showText ? 'true' : 'false';
 
             syncTextControls();
@@ -840,21 +1028,17 @@
         async function handleSubmit() {
             const type = document.getElementById('code-type').value;
             const content = document.getElementById('code-content').value.trim();
-            if (!content) {
-                alert('请输入要编码的内容');
-                return;
-            }
+            if (!content) { showToast('请输入要编码的内容', 'error'); return; }
 
             const widthMM = parseMM(document.getElementById('code-width').value, 60);
             const heightMM = parseMM(document.getElementById('code-height').value, 25);
-            const fontFamily = document.getElementById('code-font').value || 'Arial';
+            const fontFamily = document.getElementById('code-font').value || "'Noto Sans', sans-serif";
             const showText = document.getElementById('code-showtext').value === 'true';
 
             try {
                 const svg = await generateCodeSVG(type, content, widthMM, heightMM, fontFamily, showText);
 
                 if (editingId) {
-                    // ---- 更新已有元素 ----
                     const item = findItem(editingId);
                     if (item) {
                         item.type = type;
@@ -864,36 +1048,32 @@
                         item.h = heightMM;
                         item.fontFamily = fontFamily;
                         item.showText = showText;
-                        item.x = Math.min(Math.max(0, item.x), Math.max(0, A4_W - item.w));
-                        item.y = Math.min(Math.max(0, item.y), Math.max(0, A4_H - item.h));
+                        item.x = Math.min(Math.max(0, item.x), Math.max(0, canvasW - item.w));
+                        item.y = Math.min(Math.max(0, item.y), Math.max(0, canvasH - item.h));
                     }
                     exitEditMode();
                     renderCanvas();
                     renderItemList();
+                    showToast('已保存修改', 'success');
                 } else {
-                    // ---- 新增元素 ----
                     const pos = computeNextPosition(widthMM, heightMM);
                     const newItem = {
                         id: uid(),
-                        type: type,
-                        content: content,
-                        svg: svg,
-                        x: pos.x,
-                        y: pos.y,
-                        w: widthMM,
-                        h: heightMM,
-                        fontFamily: fontFamily,
-                        showText: showText
+                        type, content, svg,
+                        x: pos.x, y: pos.y,
+                        w: widthMM, h: heightMM,
+                        fontFamily, showText
                     };
                     items.push(newItem);
                     renderCanvas();
                     selectItem(newItem.id);
                     const row = itemListEl.querySelector(`.item-row[data-id="${newItem.id}"]`);
                     if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    showToast('已添加到画布', 'success');
                 }
             } catch (err) {
                 console.error(err);
-                alert('生成失败：' + (err.message || '请检查内容格式是否与码类型匹配'));
+                showToast('生成失败：' + (err.message || '请检查内容格式'), 'error');
             }
         }
 
@@ -902,28 +1082,34 @@
         // ============================================================
         function deleteItem(id) {
             items = items.filter(it => it.id !== id);
-
             if (editingId === id) exitEditMode();
             if (selectedId === id) selectedId = null;
-
             renderCanvas();
             renderItemList();
+            showToast('已移除');
         }
 
         // ============================================================
-        // 键盘微调
+        // 键盘：合并为单一监听器
         // ============================================================
         document.addEventListener('keydown', (e) => {
             const tag = (document.activeElement && document.activeElement.tagName) || '';
             if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-            if (!selectedId) return;
 
+            // 缩放快捷键
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomIn(); return; }
+                if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomOut(); return; }
+                if (e.key === '0') { e.preventDefault(); autoFit = false; applyScale(1); return; }
+            }
+
+            if (!selectedId) return;
             const item = findItem(selectedId);
             if (!item) return;
 
             const step = e.shiftKey ? 10 : 1;
-            const maxX = Math.max(0, A4_W - item.w);
-            const maxY = Math.max(0, A4_H - item.h);
+            const maxX = Math.max(0, canvasW - item.w);
+            const maxY = Math.max(0, canvasH - item.h);
             let moved = false;
 
             if (e.key === 'ArrowLeft')  { item.x = Math.max(0, item.x - step); moved = true; }
@@ -944,33 +1130,68 @@
         });
 
         // ============================================================
-        // 导出 SVG（整页矢量）
+        // 画布尺寸
+        // ============================================================
+        function applyCanvasSize(w, h, updateInputs) {
+            canvasW = w;
+            canvasH = h;
+
+            if (updateInputs) {
+                document.getElementById('canvas-width').value = w;
+                document.getElementById('canvas-height').value = h;
+            }
+
+            for (const item of items) {
+                item.x = Math.min(Math.max(0, item.x), Math.max(0, w - item.w));
+                item.y = Math.min(Math.max(0, item.y), Math.max(0, h - item.h));
+            }
+
+            renderCanvas();
+            fitPreview();
+        }
+
+        document.getElementById('canvas-preset').addEventListener('change', function () {
+            if (this.value === 'custom') return;
+            const [w, h] = this.value.split(',').map(Number);
+            document.getElementById('canvas-width').value = w;
+            document.getElementById('canvas-height').value = h;
+            applyCanvasSize(w, h, false);
+        });
+
+        document.getElementById('btn-apply-canvas').addEventListener('click', () => {
+            const w = parseMM(document.getElementById('canvas-width').value, canvasW);
+            const h = parseMM(document.getElementById('canvas-height').value, canvasH);
+            const W = Math.min(2000, Math.max(20, w));
+            const H = Math.min(2000, Math.max(20, h));
+            document.getElementById('canvas-preset').value = 'custom';
+            applyCanvasSize(W, H, true);
+            showToast('画布尺寸已应用', 'success');
+        });
+
+        // ============================================================
+        // 导出 SVG
         // ============================================================
         function exportSVG() {
-            if (items.length === 0) {
-                alert('画布为空，请先添加元素');
-                return;
-            }
+            if (items.length === 0) { showToast('画布为空，请先添加元素', 'error'); return; }
 
             const ns = 'http://www.w3.org/2000/svg';
             const svgDoc = document.createElementNS(ns, 'svg');
             svgDoc.setAttribute('xmlns', ns);
-            svgDoc.setAttribute('width', `${A4_W}mm`);
-            svgDoc.setAttribute('height', `${A4_H}mm`);
-            svgDoc.setAttribute('viewBox', `0 0 ${A4_W} ${A4_H}`);
+            svgDoc.setAttribute('width', `${canvasW}mm`);
+            svgDoc.setAttribute('height', `${canvasH}mm`);
+            svgDoc.setAttribute('viewBox', `0 0 ${canvasW} ${canvasH}`);
             svgDoc.setAttribute('version', '1.1');
 
             const bg = document.createElementNS(ns, 'rect');
             bg.setAttribute('x', '0');
             bg.setAttribute('y', '0');
-            bg.setAttribute('width', String(A4_W));
-            bg.setAttribute('height', String(A4_H));
+            bg.setAttribute('width', String(canvasW));
+            bg.setAttribute('height', String(canvasH));
             bg.setAttribute('fill', '#ffffff');
             svgDoc.appendChild(bg);
 
             for (const item of items) {
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(item.svg, 'image/svg+xml');
+                const doc = new DOMParser().parseFromString(item.svg, 'image/svg+xml');
                 const innerSvg = doc.querySelector('svg');
                 if (!innerSvg) continue;
 
@@ -989,16 +1210,12 @@
                 nested.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
                 nested.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 
-                while (innerSvg.firstChild) {
-                    nested.appendChild(innerSvg.firstChild);
-                }
-
+                while (innerSvg.firstChild) nested.appendChild(innerSvg.firstChild);
                 g.appendChild(nested);
                 svgDoc.appendChild(g);
             }
 
-            const serializer = new XMLSerializer();
-            let svgString = serializer.serializeToString(svgDoc);
+            let svgString = new XMLSerializer().serializeToString(svgDoc);
             if (!svgString.startsWith('<?xml')) {
                 svgString = '<?xml version="1.0" encoding="UTF-8"?>\n' + svgString;
             }
@@ -1007,105 +1224,184 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'A4-barcodes.svg';
+            a.download = `barcodes-${canvasW}x${canvasH}mm.svg`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
+            showToast('SVG 已导出', 'success');
         }
 
         // ============================================================
-        // 导出 PDF（A4 矢量）
+        // PDF 导出（稳定版）
         // ============================================================
-        async function exportPDF() {
-            if (items.length === 0) {
-                alert('画布为空，请先添加元素');
-                return;
-            }
 
-            const { jsPDF } = window.jspdf;
-            const pdf = new jsPDF({
-                orientation: 'portrait',
-                unit: 'mm',
-                format: 'a4'
-            });
-
-            pdf.setFillColor(255, 255, 255);
-            pdf.rect(0, 0, A4_W, A4_H, 'F');
+        /**
+         * SVG 转高清 PNG DataURL
+         * 在浏览器端渲染，保证 300 DPI 清晰度
+         */
+        async function svgToDataURL(svgString, widthMM, heightMM, dpi = 300) {
+            const pxW = Math.max(1, Math.round(widthMM / 25.4 * dpi));
+            const pxH = Math.max(1, Math.round(heightMM / 25.4 * dpi));
 
             const parser = new DOMParser();
+            const doc = parser.parseFromString(svgString, 'image/svg+xml');
+            const svg = doc.querySelector('svg');
+            if (!svg) throw new Error('无效的 SVG 内容');
 
-            for (const item of items) {
-                const doc = parser.parseFromString(item.svg, 'image/svg+xml');
-                const innerSvg = doc.querySelector('svg');
-                if (!innerSvg) continue;
+            if (!svg.getAttribute('xmlns')) {
+                svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            }
+            svg.setAttribute('width', String(pxW));
+            svg.setAttribute('height', String(pxH));
 
-                const tempSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-                const vb = (innerSvg.getAttribute('viewBox') || `0 0 ${item.w} ${item.h}`).split(/\s+/).map(Number);
-                const vbW = vb[2] || item.w;
-                const vbH = vb[3] || item.h;
+            const newSvgString = new XMLSerializer().serializeToString(svg);
+            const blob = new Blob([newSvgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
 
-                tempSvg.setAttribute('width', String(item.w));
-                tempSvg.setAttribute('height', String(item.h));
-                tempSvg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
-                tempSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+            try {
+                const img = new Image();
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = () => reject(new Error('SVG 图片加载失败'));
+                    img.src = url;
+                });
 
-                while (innerSvg.firstChild) {
-                    tempSvg.appendChild(innerSvg.firstChild);
-                }
+                const canvas = document.createElement('canvas');
+                canvas.width = pxW;
+                canvas.height = pxH;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('无法创建 Canvas 上下文');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, pxW, pxH);
+                ctx.drawImage(img, 0, 0, pxW, pxH);
+                return canvas.toDataURL('image/png');
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+        }
 
-                tempSvg.style.position = 'absolute';
-                tempSvg.style.left = '-9999px';
-                tempSvg.style.top = '-9999px';
-                document.body.appendChild(tempSvg);
+        /**
+         * 尝试将 SVG 矢量插入 PDF
+         */
+        async function addSvgVectorToPDF(pdf, item) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(item.svg, 'image/svg+xml');
+            const innerSvg = doc.querySelector('svg');
+            if (!innerSvg) throw new Error('无效的 SVG 内容');
 
-                try {
-                    await pdf.svg(tempSvg, {
-                        x: item.x,
-                        y: item.y,
-                        width: item.w,
-                        height: item.h
-                    });
-                } catch (err) {
-                    console.warn('SVG 矢量插入失败，尝试降级方案：', err);
-                    try {
-                        const canvas = document.createElement('canvas');
-                        const scale = 4;
-                        canvas.width = item.w * scale;
-                        canvas.height = item.h * scale;
-                        const ctx = canvas.getContext('2d');
+            const vbAttr = innerSvg.getAttribute('viewBox') || `0 0 ${item.w} ${item.h}`;
+            const vb = vbAttr.split(/\s+/).map(Number);
+            const vbW = vb[2] || item.w;
+            const vbH = vb[3] || item.h;
 
-                        const svgData = new XMLSerializer().serializeToString(tempSvg);
-                        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-                        const url = URL.createObjectURL(svgBlob);
+            const tempSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            tempSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            tempSvg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+            tempSvg.setAttribute('width', String(vbW));
+            tempSvg.setAttribute('height', String(vbH));
+            tempSvg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+            tempSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 
-                        await new Promise((resolve, reject) => {
-                            const img = new Image();
-                            img.onload = () => {
-                                ctx.fillStyle = '#ffffff';
-                                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                                URL.revokeObjectURL(url);
-                                resolve();
-                            };
-                            img.onerror = () => {
-                                URL.revokeObjectURL(url);
-                                reject(new Error('SVG 转图片失败'));
-                            };
-                            img.src = url;
-                        });
-
-                        const imgData = canvas.toDataURL('image/png');
-                        pdf.addImage(imgData, 'PNG', item.x, item.y, item.w, item.h);
-                    } catch (fallbackErr) {
-                        console.error('降级方案也失败：', fallbackErr);
-                    }
-                } finally {
-                    document.body.removeChild(tempSvg);
-                }
+            for (const child of Array.from(innerSvg.childNodes)) {
+                tempSvg.appendChild(document.importNode(child, true));
             }
 
-            pdf.save('A4-barcodes.pdf');
+            tempSvg.style.position = 'fixed';
+            tempSvg.style.left = '0';
+            tempSvg.style.top = '0';
+            tempSvg.style.opacity = '0';
+            tempSvg.style.pointerEvents = 'none';
+            tempSvg.style.zIndex = '-1';
+            tempSvg.style.display = 'block';
+            document.body.appendChild(tempSvg);
+
+            try {
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                await pdf.svg(tempSvg, {
+                    x: item.x, y: item.y,
+                    width: item.w, height: item.h
+                });
+            } finally {
+                document.body.removeChild(tempSvg);
+            }
+        }
+
+        async function exportPDF() {
+            if (items.length === 0) { showToast('画布为空，请先添加元素', 'error'); return; }
+
+            const mode = document.getElementById('pdf-mode').value;
+            const { jsPDF } = window.jspdf;
+
+            showLoading('正在生成 PDF…（共 ' + items.length + ' 个元素）');
+
+            try {
+                // 保证字体加载完成（位图渲染需要）
+                if (document.fonts && document.fonts.ready) {
+                    try { await document.fonts.ready; } catch (e) {}
+                }
+
+                const isLandscape = canvasW > canvasH;
+                const pdf = new jsPDF({
+                    orientation: isLandscape ? 'landscape' : 'portrait',
+                    unit: 'mm',
+                    format: isLandscape ? [canvasH, canvasW] : [canvasW, canvasH]
+                });
+
+                pdf.setFillColor(255, 255, 255);
+                pdf.rect(0, 0, canvasW, canvasH, 'F');
+
+                const hasVectorSupport = typeof pdf.svg === 'function';
+                let vectorSuccessCount = 0;
+
+                for (let i = 0; i < items.length; i++) {
+                    const item = items[i];
+                    loadingText.textContent = `正在处理 ${i + 1} / ${items.length}…`;
+
+                    let inserted = false;
+
+                    // 矢量模式优先
+                    if (mode === 'vector' && hasVectorSupport) {
+                        try {
+                            await addSvgVectorToPDF(pdf, item);
+                            inserted = true;
+                            vectorSuccessCount++;
+                        } catch (err) {
+                            console.warn(`[PDF] 元素 ${i + 1} 矢量失败，降级位图：`, err);
+                        }
+                    }
+
+                    // 位图降级 / 位图模式
+                    if (!inserted) {
+                        try {
+                            const dataUrl = await svgToDataURL(item.svg, item.w, item.h, 300);
+                            pdf.addImage(dataUrl, 'PNG', item.x, item.y, item.w, item.h);
+                        } catch (err) {
+                            console.error(`[PDF] 元素 ${i + 1} 位图失败：`, err);
+                            try {
+                                pdf.setDrawColor(200, 200, 200);
+                                pdf.rect(item.x, item.y, item.w, item.h);
+                                pdf.setTextColor(150, 150, 150);
+                                pdf.setFontSize(6);
+                                pdf.text('渲染失败: ' + item.content.slice(0, 30), item.x + 1, item.y + item.h / 2);
+                            } catch (e) {}
+                        }
+                    }
+                }
+
+                pdf.save(`barcodes-${canvasW}x${canvasH}mm.pdf`);
+                showToast('PDF 已导出', 'success');
+                if (mode === 'vector' && vectorSuccessCount < items.length) {
+                    console.info(`[PDF] ${items.length - vectorSuccessCount} 个元素已降级为位图渲染`);
+                }
+            } catch (err) {
+                console.error('[PDF] 导出失败：', err);
+                showToast('PDF 导出失败：' + (err.message || '未知错误'), 'error');
+            } finally {
+                hideLoading();
+            }
         }
 
         // ============================================================
@@ -1119,7 +1415,7 @@
             document.getElementById('code-content').value = 'HELLO-2026';
             document.getElementById('code-width').value = '60';
             document.getElementById('code-height').value = '25';
-            document.getElementById('code-font').value = 'Arial';
+            document.getElementById('code-font').value = "'Noto Sans', sans-serif";
             document.getElementById('code-showtext').value = 'true';
             syncTextControls();
         });
@@ -1134,11 +1430,13 @@
             exitEditMode();
             renderCanvas();
             renderItemList();
+            showToast('已清空');
         });
 
         document.getElementById('btn-auto-layout').addEventListener('click', () => {
-            if (items.length === 0) return;
+            if (items.length === 0) { showToast('画布为空', 'error'); return; }
             autoLayout();
+            showToast('已自动排列', 'success');
         });
 
         document.getElementById('btn-export-svg').addEventListener('click', exportSVG);
@@ -1148,7 +1446,6 @@
             if (e.key === 'Enter') handleSubmit();
         });
 
-        // 点击画布空白处取消选中
         a4Canvas.addEventListener('pointerdown', (e) => {
             if (e.target === a4Canvas || e.target === emptyState) {
                 selectedId = null;
@@ -1165,8 +1462,16 @@
             updateSubmitButton();
             renderItemList();
             renderCanvas();
+            requestAnimationFrame(() => fitPreview());
+
+            setTimeout(() => {
+                if (window.jspdf && typeof window.jspdf.jsPDF.prototype.svg !== 'function') {
+                    console.warn('[初始化] svg2pdf.js 未注册，PDF 将使用位图模式');
+                } else {
+                    console.log('[初始化] svg2pdf.js 已就绪');
+                }
+            }, 500);
         })();
     </script>
-
 </body>
 </html>

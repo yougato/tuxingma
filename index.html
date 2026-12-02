@@ -313,6 +313,10 @@
             <label>内容</label>
             <input type="text" id="code-content" placeholder="输入要编码的文本..." value="HELLO-2026">
         </div>
+        <div class="field-group" id="qr-caption-group" style="display:none;">
+            <label>二维码下方文字（可选）</label>
+            <input type="text" id="code-caption" placeholder="留空则显示二维码内容，例如：扫码查看详情">
+        </div>
         <div class="row">
             <div class="field-group"><label>宽度 (mm)</label><input type="text" id="code-width" value="60" inputmode="decimal"></div>
             <div class="field-group"><label>高度 (mm)</label><input type="text" id="code-height" value="25" inputmode="decimal"></div>
@@ -344,7 +348,7 @@
                 <option value="false">隐藏文字</option>
             </select>
         </div>
-        <p class="hint" style="margin-top:-4px;">二维码无独立文字；选择二维码时字体、字号与文字显示自动禁用。</p>
+        <p class="hint" style="margin-top:-4px;">二维码也可以带下方文字；留空时显示二维码内容。选择“隐藏文字”时字号自动禁用。</p>
 
         <button class="btn btn-primary" id="btn-add">➕ 添加到画布</button>
         <button class="btn btn-outline" id="btn-cancel-edit" style="display:none;">✖ 取消编辑</button>
@@ -911,20 +915,22 @@
             // ============================================================
             // 构建一个完整元素（图形 SVG + 可编辑文字）
             // ============================================================
-            async function buildItem({ type, content, w, h, fontFamily, showText, fontSizePt }) {
+            async function buildItem({ type, content, caption, w, h, fontFamily, showText, fontSizePt }) {
                 const isQR = type === 'qrcode';
                 const widthMM = clamp(parseMM(w, 60), 5, 2000);
                 const heightMM = clamp(parseMM(h, 25), 5, 2000);
                 const family = FONT_SOURCES[fontFamily] ? fontFamily : 'Noto Sans';
                 const requestedPt = clamp(parseMM(fontSizePt, DEFAULT_FONT_SIZE_PT),
                     MIN_FONT_SIZE_PT, MAX_FONT_SIZE_PT);
-                const shouldShowText = !isQR && !!showText;
+                // 二维码支持单独的“下方文字”；条形码仍显示自身内容
+                const displayText = isQR && caption && caption.trim() ? caption.trim() : content;
+                const shouldShowText = !!showText;
 
                 let layout = null;
                 let barcodeH = heightMM;
 
                 if (shouldShowText) {
-                    layout = await computeTextLayout(content, family, widthMM, heightMM, requestedPt);
+                    layout = await computeTextLayout(displayText, family, widthMM, heightMM, requestedPt);
                     barcodeH = layout.barcodeH;
                 }
 
@@ -956,7 +962,7 @@
                     text.setAttribute('font-weight', '400');
                     text.setAttribute('fill', '#000000');
                     text.setAttributeNS(XML_NS, 'xml:space', 'preserve');
-                    text.textContent = content;
+                    text.textContent = displayText;
                     fullRoot.appendChild(text);
                 }
 
@@ -966,6 +972,7 @@
                     id: uid(),
                     type,
                     content,
+                    displayText,
                     x: 0,
                     y: 0,
                     w: widthMM,
@@ -1121,7 +1128,7 @@
 
                     const typeLabel = item.type === 'qrcode' ? '二维码' : '条形码';
                     const badgeClass = item.type === 'qrcode' ? 'qr' : '';
-                    const textMark = item.type === 'qrcode' ? '' : (item.showText ? ' · 文字' : ' · 无文字');
+                    const textMark = item.showText ? ' · 文字' : ' · 无文字';
 
                     const badge = document.createElement('span');
                     badge.className = 'type-badge' + (badgeClass ? ' ' + badgeClass : '');
@@ -1129,7 +1136,9 @@
 
                     const textEl = document.createElement('span');
                     textEl.className = 'item-text';
-                    textEl.title = item.content + (item.showText ? `（字体：${item.fontFamily}）` : '');
+                    const captionNote = item.type === 'qrcode' && item.displayText && item.displayText !== item.content
+                        ? `（文字：${item.displayText}）` : '';
+                    textEl.title = item.content + captionNote + (item.showText ? `（字体：${item.fontFamily}）` : '');
                     textEl.textContent = item.content + textMark;
 
                     const editBtn = document.createElement('button');
@@ -1174,9 +1183,11 @@
             function syncTextControls() {
                 const isQR = $('code-type').value === 'qrcode';
                 const showText = $('code-showtext').value === 'true';
-                $('code-font').disabled = isQR;
-                $('code-showtext').disabled = isQR;
-                $('code-font-size').disabled = isQR || !showText;
+                $('qr-caption-group').style.display = isQR ? 'flex' : 'none';
+                $('code-caption').disabled = !showText;
+                $('code-font').disabled = false;
+                $('code-showtext').disabled = false;
+                $('code-font-size').disabled = !showText;
             }
 
             function startEdit(id) {
@@ -1197,6 +1208,8 @@
                 fontSelect.value = allowed.includes(item.fontFamily) ? item.fontFamily : 'Noto Sans';
 
                 $('code-showtext').value = item.showText ? 'true' : 'false';
+                $('code-caption').value = item.type === 'qrcode' && item.displayText && item.displayText !== item.content
+                    ? item.displayText : '';
                 syncTextControls();
                 updateSubmitButton();
 
@@ -1224,10 +1237,11 @@
                 const heightMM = clamp(parseMM($('code-height').value, 25), 5, 2000);
                 const fontFamily = $('code-font').value || 'Noto Sans';
                 const showText = $('code-showtext').value === 'true';
+                const caption = $('code-caption').value.trim();
                 const fontSizePt = clamp(parseMM($('code-font-size').value, DEFAULT_FONT_SIZE_PT),
                     MIN_FONT_SIZE_PT, MAX_FONT_SIZE_PT);
 
-                showLoading(type !== 'qrcode' && showText
+                showLoading(showText
                     ? '正在生成（首次使用字体可能需要加载）…'
                     : '正在生成…');
 
@@ -1235,6 +1249,7 @@
                     const built = await buildItem({
                         type,
                         content,
+                        caption,
                         w: widthMM,
                         h: heightMM,
                         fontFamily,
@@ -1509,9 +1524,10 @@
                     items: items.map(it => ({
                         type: it.type,
                         content: it.content,
+                        text: it.displayText || it.content,
                         fontFamily: it.fontFamily,
                         fontSizeMM: it.textFontSizeMM,
-                        textEditable: it.type !== 'qrcode' && it.showText
+                        textEditable: it.showText
                     }))
                 });
                 root.appendChild(metadata);
@@ -1534,9 +1550,10 @@
                     const g = document.createElementNS(NS, 'g');
                     g.setAttribute('transform', `translate(${item.x} ${item.y})`);
                     g.setAttribute('data-type', item.type);
-                    if (item.type !== 'qrcode' && item.showText) {
+                    if (item.showText) {
                         g.setAttribute('data-text-editable', 'true');
                         g.setAttribute('data-font-family', item.fontFamily);
+                        g.setAttribute('data-text', item.displayText || item.content);
                     }
 
                     for (const child of Array.from(itemRoot.childNodes)) {
@@ -1685,19 +1702,20 @@
 
                 for (let i = 0; i < items.length; i++) {
                     const item = items[i];
-                    if (!item.showText || item.type === 'qrcode' || item.textBaselineMM == null) continue;
+                    if (!item.showText || item.textBaselineMM == null) continue;
 
+                    const text = item.displayText || item.content;
                     if (onProgress) onProgress(i + 1, items.length, item, 'font');
-                    const font = await getEmbeddedFont(pdfDoc, item.fontFamily, fontCache, warnings, item.content);
+                    const font = await getEmbeddedFont(pdfDoc, item.fontFamily, fontCache, warnings, text);
 
                     if (onProgress) onProgress(i + 1, items.length, item, 'text');
 
                     const sizePt = item.textFontSizeMM * MM_TO_PT;
-                    const textWidth = font.widthOfTextAtSize(item.content, sizePt);
+                    const textWidth = font.widthOfTextAtSize(text, sizePt);
                     const centerX = (item.x + item.w / 2) * MM_TO_PT;
                     const baselineY = (canvasH - (item.y + item.textBaselineMM)) * MM_TO_PT;
 
-                    page.drawText(item.content, {
+                    page.drawText(text, {
                         x: centerX - textWidth / 2,
                         y: baselineY,
                         size: sizePt,
@@ -1784,6 +1802,7 @@
                 $('code-font').value = 'Noto Sans';
                 $('code-font-size').value = String(DEFAULT_FONT_SIZE_PT);
                 $('code-showtext').value = 'true';
+                $('code-caption').value = '';
                 syncTextControls();
             });
 
@@ -1840,6 +1859,7 @@
                     id: it.id,
                     type: it.type,
                     content: it.content,
+                    displayText: it.displayText,
                     x: it.x,
                     y: it.y,
                     w: it.w,
